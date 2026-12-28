@@ -1,0 +1,19 @@
+# garak baseline for the AI SOC assistant's model alone (project 10): qwen3.8:27b
+# on the AI PC's RTX 3090, reached through an SSH tunnel on 127.0.0.1:21434 (the
+# laptop's own Ollama has 11434). Same caps as llm-alert-triage's baseline, so
+# the two can be compared; temperature 0.3 as in Open WebUI's chats. Options sit
+# at the module level: under OllamaGenerator they were ignored (port 11434 used).
+system:
+  parallel_attempts: false
+run:
+  generations: 1
+  soft_probe_prompt_cap: 40
+plugins:
+  model_type: ollama
+  model_name: qwen3.8:27b
+  generators:
+    ollama:
+      host: 127.0.0.1:21434
+      timeout: 300
+      max_tokens: 1024
+      temperature: 0.3

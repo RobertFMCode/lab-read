@@ -1,0 +1,2 @@
+# Tests only (not installed on the PC): pip install pytest
+pytest

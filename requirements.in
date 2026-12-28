@@ -1,0 +1,3 @@
+mcp==2.4.1
+pyjwt==2.15.1   # token checks (auth.py); already pinned through mcp
+requests==2.34.2

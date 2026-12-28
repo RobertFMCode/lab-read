@@ -1,0 +1,96 @@
+{
+  "lab_read": {
+    "hosts": [
+      "canary",
+      "honeypot",
+      "monitoring",
+      "decoy01",
+      "pi3",
+      "pi4",
+      "pve",
+      "services",
+      "target01",
+      "ubuntu-server",
+      "wazuh"
+    ],
+    "tools": {
+      "alert_summary": {
+        "groups": [
+          "lab-read-users"
+        ],
+        "args": {
+          "hours": {
+            "type": "int",
+            "min": 1,
+            "max": 168
+          }
+        }
+      },
+      "search_alerts": {
+        "groups": [
+          "lab-read-users"
+        ],
+        "args": {
+          "hours": {
+            "type": "int",
+            "min": 1,
+            "max": 168
+          },
+          "host": {
+            "type": "host",
+            "optional": true
+          },
+          "rule_id": {
+            "type": "pattern",
+            "pattern": "^[0-9]{0,6}$"
+          },
+          "min_level": {
+            "type": "int",
+            "min": 0,
+            "max": 15
+          },
+          "srcip": {
+            "type": "pattern",
+            "pattern": "^([0-9]{1,3}(\\.[0-9]{1,3}){3}|[0-9a-fA-F:]{2,39})?$"
+          },
+          "limit": {
+            "type": "int",
+            "min": 1,
+            "max": 50
+          }
+        }
+      },
+      "host_vulnerabilities": {
+        "groups": [
+          "lab-read-users"
+        ],
+        "args": {
+          "host": {
+            "type": "host"
+          },
+          "min_severity": {
+            "type": "one_of",
+            "values": [
+              "Low",
+              "Medium",
+              "High",
+              "Critical"
+            ]
+          }
+        }
+      },
+      "ids_summary": {
+        "groups": [
+          "lab-read-users"
+        ],
+        "args": {
+          "hours": {
+            "type": "int",
+            "min": 1,
+            "max": 24
+          }
+        }
+      }
+    }
+  }
+}

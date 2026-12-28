@@ -1,0 +1,68 @@
+package lab_read.authz_test
+
+import data.lab_read.authz
+
+user := {"sub": "u1", "name": "admin", "groups": ["lab-read-users"]}
+
+call(tool, args) := {"user": user, "tool": tool, "args": args}
+
+allowed(i) if authz.decision.allow with input as i
+
+refused(i, fragment) if {
+	d := authz.decision with input as i
+	not d.allow
+	some r in d.reasons
+	contains(r, fragment)
+}
+
+# What the assistant really sends.
+test_typical_calls_allowed if {
+	allowed(call("alert_summary", {"hours": 24}))
+	allowed(call("search_alerts", {"hours": 24, "host": "", "rule_id": "", "min_level": 0, "srcip": "", "limit": 20}))
+	allowed(call("search_alerts", {"hours": 1, "host": "honeypot", "rule_id": "100200", "min_level": 5, "srcip": "198.18.20.20", "limit": 50}))
+	allowed(call("host_vulnerabilities", {"host": "target01", "min_severity": "High"}))
+	allowed(call("ids_summary", {"hours": 1}))
+}
+
+test_unknown_tool_refused if refused(call("delete_alerts", {}), "not on the approved list")
+
+test_no_group_refused if {
+	i := {"user": {"sub": "u2", "name": "guest", "groups": ["authentik Admins"]}, "tool": "alert_summary", "args": {"hours": 1}}
+	refused(i, "not in a group")
+}
+
+test_no_user_refused if refused({"tool": "alert_summary", "args": {"hours": 1}}, "not in a group")
+
+test_unknown_argument_refused if refused(call("alert_summary", {"hours": 1, "index": "*"}), "does not take an argument")
+
+test_hours_bounds if {
+	refused(call("alert_summary", {"hours": 0}), "hours=0")
+	refused(call("alert_summary", {"hours": 169}), "hours=169")
+	refused(call("ids_summary", {"hours": 25}), "hours=25")
+	refused(call("alert_summary", {"hours": 1.5}), "hours=1.5")
+	refused(call("alert_summary", {"hours": "24"}), "hours=")
+	allowed(call("ids_summary", {"hours": 24}))
+}
+
+# The Python code clamps limit to 1-50 quietly; the policy refuses it instead.
+test_limit_refused_not_clamped if refused(call("search_alerts", {"limit": 500}), "limit=500")
+
+test_host_must_be_a_lab_host if {
+	refused(call("host_vulnerabilities", {"host": "dc01"}), "host=")
+	refused(call("host_vulnerabilities", {"host": ""}), "host=")
+	refused(call("search_alerts", {"host": "dc01"}), "host=")
+	allowed(call("host_vulnerabilities", {"host": "Canary", "min_severity": "Low"}))
+}
+
+test_patterns if {
+	refused(call("search_alerts", {"rule_id": "5710 OR 1=1"}), "rule_id=")
+	refused(call("search_alerts", {"srcip": "evil.example.com"}), "srcip=")
+	allowed(call("search_alerts", {"srcip": "fe80::1"}))
+}
+
+test_severity_one_of if refused(call("host_vulnerabilities", {"host": "pi3", "min_severity": "Urgent"}), "min_severity=")
+
+test_every_reason_listed if {
+	d := authz.decision with input as call("alert_summary", {"hours": 0, "x": 1})
+	count(d.reasons) == 2
+}
