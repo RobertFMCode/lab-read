@@ -66,3 +66,32 @@ test_every_reason_listed if {
 	d := authz.decision with input as call("alert_summary", {"hours": 0, "x": 1})
 	count(d.reasons) == 2
 }
+
+soar_user := {"sub": "s1", "name": "lab-soar", "groups": ["lab-read-users", "lab-read-soar"]}
+
+soar_call(tool, args) := {"user": soar_user, "tool": tool, "args": args}
+
+test_soar_enrichment_allowed if {
+	allowed(soar_call("search_alerts", {"hours": 24, "host": "pi3", "rule_id": "5710", "min_level": 0, "srcip": "", "limit": 1}))
+	allowed(soar_call("search_alerts", {"hours": 24, "host": "", "rule_id": "", "min_level": 0, "srcip": "198.18.20.20", "limit": 5}))
+}
+
+test_soar_other_tools_refused if {
+	refused(soar_call("alert_summary", {"hours": 24}), "may not use alert_summary")
+	refused(soar_call("host_vulnerabilities", {"host": "pi3", "min_severity": "High"}), "may not use")
+	refused(soar_call("ids_summary", {"hours": 1}), "may not use")
+}
+
+test_soar_bounds if {
+	refused(soar_call("search_alerts", {"hours": 25, "limit": 1}), "hours=25 is over 24")
+	refused(soar_call("search_alerts", {"hours": 24, "limit": 6}), "limit=6 is over 5")
+}
+
+# A bound the call leaves out counts as over it: the tool's defaults are not the SOAR's.
+test_soar_missing_bound_refused if {
+	refused(soar_call("search_alerts", {"hours": 24}), "limit=6 is over 5")
+}
+
+test_people_keep_their_bounds if {
+	allowed(call("search_alerts", {"hours": 168, "limit": 50}))
+}

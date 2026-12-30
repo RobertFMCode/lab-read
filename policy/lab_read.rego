@@ -40,6 +40,25 @@ reasons contains msg if {
 	msg := sprintf("%s: %s=%v is outside what the policy allows (%v)", [input.tool, name, value, rule])
 }
 
+# The SOAR's machine account (lab-soar, project 16) is in lab-read-users so its
+# token is accepted, and in lab-read-soar, which narrows it to the tools and the
+# upper bounds in data.json's "soar": enrichment of one alert, not browsing.
+soar := data.lab_read.soar
+
+reasons contains msg if {
+	soar.group in object.get(input, ["user", "groups"], [])
+	not soar.tools[input.tool]
+	msg := sprintf("the SOAR's account may not use %s", [input.tool])
+}
+
+reasons contains msg if {
+	soar.group in object.get(input, ["user", "groups"], [])
+	some name, most in soar.tools[input.tool]
+	value := object.get(object.get(input, "args", {}), name, most + 1)
+	not value <= most
+	msg := sprintf("the SOAR's account: %s %s=%v is over %v", [input.tool, name, value, most])
+}
+
 in_allowed_group(tool) if {
 	some g in input.user.groups
 	g in tool.groups

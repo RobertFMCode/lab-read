@@ -91,6 +91,15 @@
           }
         }
       }
+    },
+    "soar": {
+      "group": "lab-read-soar",
+      "tools": {
+        "search_alerts": {
+          "hours": 24,
+          "limit": 5
+        }
+      }
     }
   }
 }
