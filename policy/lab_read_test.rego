@@ -95,3 +95,16 @@ test_soar_missing_bound_refused if {
 test_people_keep_their_bounds if {
 	allowed(call("search_alerts", {"hours": 168, "limit": 50}))
 }
+
+test_soar_reads_one_alert_by_id if {
+	allowed(soar_call("alert_by_id", {"alert_id": "1798600000.12345"}))
+}
+
+test_people_may_not_use_alert_by_id if {
+	refused(call("alert_by_id", {"alert_id": "1798600000.12345"}), "not in a group allowed to use alert_by_id")
+}
+
+test_alert_by_id_checks_the_id if {
+	refused(soar_call("alert_by_id", {"alert_id": "1.2 OR 1"}), "alert_id=")
+	refused(soar_call("alert_by_id", {"alert_id": "1.2", "hours": 168}), "does not take an argument")
+}

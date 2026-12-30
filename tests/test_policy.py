@@ -212,7 +212,8 @@ def test_every_tool_is_gated(monkeypatch):
     for call in (lambda: server.alert_summary(c),
                  lambda: server.search_alerts(c),
                  lambda: server.host_vulnerabilities(c, "pi3"),
-                 lambda: server.ids_summary(c)):
+                 lambda: server.ids_summary(c),
+                 lambda: server.alert_by_id(c, "1.2")):
         with pytest.raises(ToolError):
             call()
     schemas = {t.name: sorted(t.input_schema["properties"])

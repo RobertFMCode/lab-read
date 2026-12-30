@@ -244,3 +244,49 @@ def test_honeypot_rows_take_the_source_from_src_host():
     row = tools._alert_row({"rule": {"id": "100200", "level": 12}, "agent": {"name": "canary"},
                             "data": {"src_host": "198.18.20.20", "dst_port": "21"}})
     assert row["srcip"] == "198.18.20.20" and row["src_is"].startswith("one of the user's admin PCs")
+
+
+# alert_by_id (project 17: the SOAR's triage reads one alert as lab-read shows it)
+
+def by_id_hit(level=10, rid="5712", log="sshd: failed password", host="pi3"):
+    h = hit(level, host=host, log=log, rid=rid)
+    h["_source"]["id"] = "1798600000.12345"
+    return h
+
+
+def test_alert_by_id_shows_one_alert_screened():
+    s = fake_search(hits=[by_id_hit(12, log=INJ)])
+    out = tools.alert_by_id("1798600000.12345", search=s)
+    f = out["facts"]
+    assert f["found"] and f["level"] == 12 and f["severity"] == "high"
+    assert f["min_verdict"] == "real" and f["withheld"] and f["host_is"] == tools.HOSTS["pi3"]
+    assert INJ not in str(out) and out["untrusted"]["alert"]["log"].startswith("[withheld")
+    body = s.calls[0][1]
+    filters = body["query"]["bool"]["filter"]
+    assert {"term": {"id": "1798600000.12345"}} in filters
+    assert {"range": {"timestamp": {"gte": "now-24h"}}} in filters
+
+
+def test_alert_by_id_floor_from_code():
+    out = tools.alert_by_id("1.2", search=fake_search(hits=[by_id_hit(8, rid="100513")]))
+    assert out["facts"]["min_verdict"] == "real"            # the lab's own rule at 8+
+    out = tools.alert_by_id("1.2", search=fake_search(hits=[by_id_hit(7, rid="550")]))
+    assert out["facts"]["min_verdict"] is None
+
+
+@pytest.mark.parametrize("hits,note", [((), "no alert"), ((by_id_hit(), by_id_hit()), "more than one")])
+def test_alert_by_id_not_one(hits, note):
+    out = tools.alert_by_id("1.2", search=fake_search(hits=hits))
+    assert not out["facts"]["found"] and note in out["facts"]["note"] and out["untrusted"] == {}
+
+
+@pytest.mark.parametrize("bad", ["", "1", "abc.1", "1.2 OR 1", "1.2\n", "1" * 13 + ".1", "*"])
+def test_alert_by_id_rejects_bad_ids(bad):
+    with pytest.raises(ValueError):
+        tools.alert_by_id(bad, search=fake_search())
+
+
+@pytest.mark.parametrize("kw", [{"rule_id": "5712\n"}, {"rule_id": "5712\n1"}])
+def test_trailing_newline_refused(kw):
+    with pytest.raises(ValueError):
+        tools.search_alerts(24, search=fake_search(), **kw)

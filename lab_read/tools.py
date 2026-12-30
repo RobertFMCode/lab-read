@@ -71,6 +71,8 @@ def where(ip):
 
 AGENT = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 RULE_ID = re.compile(r"^[0-9]{1,6}$")
+ALERT_ID = re.compile(r"^[0-9]{1,12}\.[0-9]{1,12}$")   # Wazuh's alert id, as lab-soar checks it
+BY_ID_HOURS = 24      # alert_by_id looks back this far, no further
 SEVERITIES = ["Low", "Medium", "High", "Critical"]
 SURICATA = {"1": "high", "2": "medium", "3": "low"}
 
@@ -78,7 +80,7 @@ SURICATA = {"1": "high", "2": "medium", "3": "low"}
 def _agent(host):
     """An agent name from a host name or alias ('honeypot' is canary)."""
     host = ALIASES.get(str(host).strip().lower(), str(host).strip())
-    if not AGENT.match(host):
+    if not AGENT.fullmatch(host):
         raise ValueError("host must be a lab agent name: " + ", ".join(HOSTS))
     return host
 
@@ -205,7 +207,7 @@ def search_alerts(hours=24, host=None, rule_id=None, min_level=0, srcip=None, li
         host = _agent(host)
         filters.append({"term": {"agent.name": host}})
     if rule_id:
-        if not RULE_ID.match(str(rule_id)):
+        if not RULE_ID.fullmatch(str(rule_id)):
             raise ValueError("rule_id must be digits")
         filters.append({"term": {"rule.id": str(rule_id)}})
     min_level = int(min_level)
@@ -234,6 +236,32 @@ def search_alerts(hours=24, host=None, rule_id=None, min_level=0, srcip=None, li
         elif not rows:
             facts["host_note"] = "no lab agent has this name; the agents are " + ", ".join(HOSTS)
     return {"note": NOTE, "facts": facts, "untrusted": {"alerts": rows}}
+
+
+def alert_by_id(alert_id, search=sources.indexer_search):
+    """One Wazuh alert from the last 24 hours by its id, shown as the other tools
+    show alerts (screened, with its floor and src_is). For the SOAR's triage
+    (project 17): the policy allows it to lab-read-soar only."""
+    alert_id = str(alert_id)
+    if not ALERT_ID.fullmatch(alert_id):
+        raise ValueError("alert_id must be a Wazuh alert id (digits, a dot, digits)")
+    res = search("wazuh-alerts-*", {"size": 2, "track_total_hits": True,
+                                    "query": {"bool": {"filter": [
+                                        _since(BY_ID_HOURS), {"term": {"id": alert_id}}]}}})
+    hits = res["hits"]["hits"]
+    facts = {"alert_id": alert_id, "hours": BY_ID_HOURS, "found": len(hits) == 1,
+             "reading_rule": READING_RULE}
+    if len(hits) != 1:
+        facts["note"] = "no alert with this id" if not hits else "more than one alert has this id"
+        return {"note": NOTE, "facts": facts, "untrusted": {}}
+    src = hits[0]["_source"]
+    row = _alert_row(src, with_log=True)
+    facts.update(level=row["level"], severity=row["severity"],
+                 min_verdict=row.get("min_verdict"), withheld=bool(row.get("withheld")))
+    host = src.get("agent", {}).get("name", "")
+    if host in HOSTS:
+        facts["host_is"] = HOSTS[host]
+    return {"note": NOTE, "facts": facts, "untrusted": {"alert": row}}
 
 
 def host_vulnerabilities(host, min_severity="High", search=sources.indexer_search):

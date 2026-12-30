@@ -80,6 +80,13 @@ def search_alerts(ctx: Context, hours: int = 24, host: str = "", rule_id: str = 
 
 
 @mcp.tool(annotations=READ_ONLY)
+def alert_by_id(ctx: Context, alert_id: str) -> dict:
+    """One Wazuh alert from the last 24 hours by its alert id. Only the SOAR's
+    triage account may use this; for anyone else it is refused."""
+    return checked(ctx, "alert_by_id", {"alert_id": alert_id}, tools.alert_by_id, alert_id)
+
+
+@mcp.tool(annotations=READ_ONLY)
 def host_vulnerabilities(ctx: Context, host: str, min_severity: str = "High") -> dict:
     """Open CVEs on one lab host (agent name): counts by severity and the 50
     highest-scoring at or above min_severity (Low, Medium, High, Critical)."""

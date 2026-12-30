@@ -90,6 +90,17 @@
             "max": 24
           }
         }
+      },
+      "alert_by_id": {
+        "groups": [
+          "lab-read-soar"
+        ],
+        "args": {
+          "alert_id": {
+            "type": "pattern",
+            "pattern": "^[0-9]{1,12}\\.[0-9]{1,12}$"
+          }
+        }
       }
     },
     "soar": {
@@ -98,7 +109,8 @@
         "search_alerts": {
           "hours": 24,
           "limit": 5
-        }
+        },
+        "alert_by_id": {}
       }
     }
   }
